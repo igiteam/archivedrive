@@ -314,6 +314,8 @@
 
   const DEFAULT_API_BASE = "https://lingering-bar-e82a.gabzlabs420.workers.dev";
   const DEFAULT_API_KEY = "igi1-secret-key";
+  const DEFAULT_DRIVE_PATH = "igi1-project-files/archiveorg-downloads";
+  const STORAGE_KEY = "archivedrive_state_v1";
 
   const drivePathEl = document.getElementById("drivePath");
   const apiKeyEl = document.getElementById("apiKey");
@@ -342,9 +344,80 @@
     statusEl.textContent = msg || "";
   }
 
+  function saveState() {
+    try {
+      const state = {
+        drivePath: drivePathEl.value,
+        apiKey: apiKeyEl.value,
+        urls: urlsInputEl.value,
+        ext: extInputEl.value,
+        contains: containsInputEl.value,
+        unzip: unzipCheckEl.checked,
+        isPublic: publicCheckEl.checked
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      localStorage.setItem("archivedrive_key", apiKeyEl.value.trim() || DEFAULT_API_KEY);
+    } catch (e) {}
+  }
+
+  function syncUrlParams() {
+    try {
+      const u = new URL(location.href);
+      const currentKey = apiKeyEl.value.trim();
+      const currentUrl = urlsInputEl.value.trim();
+      const currentPath = drivePathEl.value.trim();
+
+      if (currentKey && currentKey !== DEFAULT_API_KEY) {
+        u.searchParams.set("api_key", currentKey);
+      } else {
+        u.searchParams.delete("api_key");
+      }
+
+      if (currentUrl && !currentUrl.includes("\n")) {
+        u.searchParams.set("url", currentUrl);
+      } else {
+        u.searchParams.delete("url");
+      }
+
+      if (currentPath && currentPath !== DEFAULT_DRIVE_PATH) {
+        u.searchParams.set("path", currentPath);
+      } else {
+        u.searchParams.delete("path");
+      }
+
+      history.replaceState(null, "", u.toString());
+    } catch (e) {}
+  }
+
+  function loadInitialState() {
+    let saved = {};
+    try {
+      saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    } catch (e) {}
+
+    const params = new URLSearchParams(location.search);
+    if (params.get("api")) {
+      apiBase = params.get("api").trim().replace(/\/+$/, "");
+    }
+
+    // Priority: URL parameter (?api_key= or ?key=) -> localStorage -> DEFAULT_API_KEY
+    const urlKey = params.get("api_key") || params.get("key");
+    apiKeyEl.value = urlKey || saved.apiKey || localStorage.getItem("archivedrive_key") || DEFAULT_API_KEY;
+
+    drivePathEl.value = params.get("path") || saved.drivePath || DEFAULT_DRIVE_PATH;
+    urlsInputEl.value = params.get("url") || saved.urls || "";
+    extInputEl.value = params.get("ext") || saved.ext || "";
+    containsInputEl.value = params.get("contains") || saved.contains || "";
+
+    if (typeof saved.unzip === "boolean") unzipCheckEl.checked = saved.unzip;
+    if (typeof saved.isPublic === "boolean") publicCheckEl.checked = saved.isPublic;
+
+    saveState();
+  }
+
   function getKey() {
     const k = apiKeyEl.value.trim() || DEFAULT_API_KEY;
-    localStorage.setItem("archivedrive_key", k);
+    saveState();
     return k;
   }
 
@@ -357,4 +430,232 @@
 
   function formatBytes(bytes) {
     if (!bytes || bytes <= 0) return "0 B";
-    const units = ["B", "KB", "MB", "
+    const units = ["B", "KB", "MB", "GB", "TB"];
+    let val = bytes;
+    let i = 0;
+    while (val >= 1024 && i < units.length - 1) {
+      val /= 1024;
+      i++;
+    }
+    return (i === 0 ? val : val.toFixed(1)) + " " + units[i];
+  }
+
+  function escapeHtml(s) {
+    return String(s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  async function apiFetch(path, options) {
+    const opts = options || {};
+    opts.headers = Object.assign({}, opts.headers || {}, {
+      "x-api-key": getKey()
+    });
+    const res = await fetch(apiBase + path, opts);
+    const data = await res.json().catch(function () { return {}; });
+    if (!res.ok) {
+      throw new Error(data.detail || ("HTTP " + res.status));
+    }
+    return data;
+  }
+
+  async function checkHealth() {
+    healthBadgeEl.textContent = "API: checking…";
+    try {
+      const data = await apiFetch("/health");
+      healthBadgeEl.textContent = "API: healthy (port " + data.port + ", aria2=" + (data.aria2_installed ? "yes" : "no") + ")";
+    } catch (err) {
+      healthBadgeEl.textContent = "API: offline (" + (err.message || err) + ")";
+    }
+  }
+
+  async function previewUrls() {
+    const urls = parseUrlLines();
+    if (!urls.length) {
+      setStatus("Paste at least one Archive.org URL first.");
+      return;
+    }
+
+    previewBtn.disabled = true;
+    setStatus("Scraping Archive.org metadata for " + urls.length + " URL(s)…");
+    previewCardEl.style.display = "block";
+    previewBoxEl.textContent = "Loading…";
+
+    try {
+      const lines = [];
+      let grandFiles = 0;
+      let grandBytes = 0;
+
+      for (let i = 0; i < urls.length; i++) {
+        const q = "/api/preview?url=" + encodeURIComponent(urls[i]) +
+                  "&extensions=" + encodeURIComponent(extInputEl.value.trim()) +
+                  "&filename_contains=" + encodeURIComponent(containsInputEl.value.trim());
+        const data = await apiFetch(q);
+        grandFiles += data.file_count;
+        grandBytes += data.total_bytes;
+
+        lines.push(data.target_folder + "/ (" + data.file_count + " files — " + formatBytes(data.total_bytes) + ")");
+        data.files.forEach(function (f, idx) {
+          const branch = idx === data.files.length - 1 ? "└─ " : "├─ ";
+          lines.push("  " + branch + f.name + " (" + formatBytes(f.size) + ")");
+        });
+        lines.push("");
+      }
+
+      previewTitleEl.textContent = "Preview: " + grandFiles + " real files (" + formatBytes(grandBytes) + ")";
+      previewBoxEl.textContent = lines.join("\n").trim() || "No matching real files found.";
+      setStatus("Preview ready.");
+    } catch (err) {
+      previewBoxEl.textContent = "Error: " + (err.message || err);
+      setStatus("Preview failed.");
+    } finally {
+      previewBtn.disabled = false;
+    }
+  }
+
+  async function startJob() {
+    const urls = parseUrlLines();
+    if (!urls.length) {
+      setStatus("Paste at least one Archive.org URL first.");
+      return;
+    }
+
+    queueBtn.disabled = true;
+    setStatus("Submitting job to Colab backend…");
+
+    try {
+      const payload = {
+        urls: urls,
+        drive_subpath: drivePathEl.value.trim() || DEFAULT_DRIVE_PATH,
+        extensions: extInputEl.value.trim(),
+        filename_contains: containsInputEl.value.trim(),
+        unzip_archives: unzipCheckEl.checked,
+        set_public_share: publicCheckEl.checked,
+        delay_seconds: 0.5
+      };
+
+      const job = await apiFetch("/api/jobs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      setStatus("Queued job #" + job.job_id + " (" + urls.length + " URL(s)).");
+      await loadJobs();
+      ensurePolling();
+    } catch (err) {
+      setStatus("Failed to queue job: " + (err.message || err));
+    } finally {
+      queueBtn.disabled = false;
+    }
+  }
+
+  function renderJobs(jobs) {
+    if (!jobs || !jobs.length) {
+      jobsListEl.innerHTML = '<div class="dim">No jobs yet. Paste an Archive.org URL above and click "Download to Google Drive".</div>';
+      return false;
+    }
+
+    let hasActive = false;
+    const html = jobs.map(function (job) {
+      if (job.status === "queued" || job.status === "running") {
+        hasActive = true;
+      }
+
+      const batchInfo = job.total_batches
+        ? "Batch " + job.current_batch + "/" + job.total_batches
+        : "";
+      const fileInfo = job.total_files
+        ? " • File " + job.file_index + "/" + job.total_files + ": " + escapeHtml(job.current_file || "")
+        : "";
+
+      let linksHtml = "";
+      if (job.completed_folders && job.completed_folders.length) {
+        const items = job.completed_folders.map(function (cf) {
+          if (cf.drive_link) {
+            return '• <a href="' + escapeHtml(cf.drive_link) + '" target="_blank" rel="noopener noreferrer">' +
+                   escapeHtml(cf.folder) + '/</a> (' + cf.saved_files + ' files)';
+          }
+          return '• ' + escapeHtml(cf.folder) + ' <span class="dim">(' + escapeHtml(cf.note || "0 files") + ')</span>';
+        });
+        linksHtml = '<div class="job-links">' + items.join("<br>") + "</div>";
+      }
+
+      const errHtml = job.error
+        ? '<div class="job-meta" style="color:#cf222e;">Error: ' + escapeHtml(job.error) + "</div>"
+        : "";
+
+      return (
+        '<div class="job-item">' +
+          '<div class="job-head">' +
+            '<span>Job #' + escapeHtml(job.job_id) + ' — <span class="dim">' + escapeHtml(job.drive_subpath) + '</span></span>' +
+            '<span class="badge ' + escapeHtml(job.status) + '">' + escapeHtml(job.status) + '</span>' +
+          '</div>' +
+          '<div class="job-meta">' +
+            escapeHtml(batchInfo) + fileInfo + '<br>' +
+            'Status: <strong>' + escapeHtml(job.step || "") + '</strong> • Saved: ' + (job.saved_files || 0) + ' file(s)' +
+          '</div>' +
+          errHtml +
+          linksHtml +
+        '</div>'
+      );
+    }).join("");
+
+    jobsListEl.innerHTML = html;
+    return hasActive;
+  }
+
+  async function loadJobs() {
+    try {
+      const data = await apiFetch("/api/jobs");
+      const hasActive = renderJobs(data.jobs || []);
+      if (!hasActive && pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+        pollInfoEl.textContent = "Auto-polling: off";
+      }
+      return hasActive;
+    } catch (err) {
+      pollInfoEl.textContent = "Jobs error: " + (err.message || err);
+      return false;
+    }
+  }
+
+  function ensurePolling() {
+    if (pollTimer) return;
+    pollInfoEl.textContent = "Auto-polling: every 3s";
+    pollTimer = setInterval(loadJobs, 3000);
+  }
+
+  // Auto-save inputs to localStorage and sync URL params
+  [drivePathEl, apiKeyEl, urlsInputEl, extInputEl, containsInputEl].forEach(function (el) {
+    el.addEventListener("input", function () {
+      saveState();
+      syncUrlParams();
+    });
+  });
+
+  [unzipCheckEl, publicCheckEl].forEach(function (el) {
+    el.addEventListener("change", saveState);
+  });
+
+  healthBtn.addEventListener("click", checkHealth);
+  refreshJobsBtn.addEventListener("click", loadJobs);
+  previewBtn.addEventListener("click", previewUrls);
+  queueBtn.addEventListener("click", startJob);
+  closePreviewBtn.addEventListener("click", function () {
+    previewCardEl.style.display = "none";
+  });
+
+  loadInitialState();
+  checkHealth();
+  loadJobs().then(function (hasActive) {
+    if (hasActive) ensurePolling();
+  });
+})();
+</script>
+</body>
+</html>
