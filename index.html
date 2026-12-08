@@ -87,6 +87,9 @@
     cursor: pointer;
     border-radius: 3px;
     white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
   }
   #bar button:hover { background: #eee; }
   #bar button.primary {
@@ -97,6 +100,12 @@
   }
   #bar button.primary:hover { background: #085ec4; }
   #bar button:disabled { opacity: 0.45; cursor: default; }
+  .colab-icon {
+    width: 15px;
+    height: 15px;
+    object-fit: contain;
+    display: block;
+  }
 
   .wrap {
     max-width: 1080px;
@@ -271,10 +280,14 @@
 
 <div id="bar">
   <span style="font-weight:700;">ArchiveDrive</span>
-  <input id="drivePath" type="text" value="igi1-project-files/archiveorg-downloads" placeholder="Google Drive subpath" title="Target folder in Google Drive" />
+  <input id="drivePath" type="text" value="igiteam/archiveorg-downloads" placeholder="Google Drive subpath" title="Target folder in Google Drive" />
   <input id="apiKey" type="password" placeholder="API key" title="Colab API Secret Key" />
   <button id="healthBtn" title="Check ArchiveDrive Colab API health">Health</button>
   <button id="refreshJobsBtn" title="Refresh active and completed jobs">Refresh Jobs</button>
+  <button id="openColabBtn" title="Open Google Colab notebook in a new tab to start the API manually">
+    <img class="colab-icon" src="https://raw.githubusercontent.com/igiteam/shterminal/refs/heads/main/sh_terminal_white.png" alt="Colab" />
+    <span>Colab</span>
+  </button>
 </div>
 
 <div class="wrap">
@@ -333,14 +346,16 @@
   "use strict";
 
   const DEFAULT_API_BASE = "https://lingering-bar-e82a.gabzlabs420.workers.dev";
-  const DEFAULT_API_KEY = "igi1-secret-key";
-  const DEFAULT_DRIVE_PATH = "igi1-project-files/archiveorg-downloads";
+  const DEFAULT_API_KEY = "igiteam";
+  const DEFAULT_DRIVE_PATH = "igiteam/archiveorg-downloads";
   const STORAGE_KEY = "archivedrive_state_v1";
+  const DEFAULT_COLLAB_URL = "https://colab.research.google.com/drive/1a7nkfK2WfirarQQ8_UxSi1FXtGHdb1v-";
 
   const drivePathEl = document.getElementById("drivePath");
   const apiKeyEl = document.getElementById("apiKey");
   const healthBtn = document.getElementById("healthBtn");
   const refreshJobsBtn = document.getElementById("refreshJobsBtn");
+  const openColabBtn = document.getElementById("openColabBtn");
   const healthBadgeEl = document.getElementById("healthBadge");
   const urlsInputEl = document.getElementById("urlsInput");
   const extInputEl = document.getElementById("extInput");
@@ -649,7 +664,6 @@
     pollTimer = setInterval(loadJobs, 3000);
   }
 
-  // Auto-save inputs to localStorage and sync URL params
   [drivePathEl, apiKeyEl, urlsInputEl, extInputEl, containsInputEl].forEach(function (el) {
     el.addEventListener("input", function () {
       saveState();
@@ -663,6 +677,9 @@
 
   healthBtn.addEventListener("click", checkHealth);
   refreshJobsBtn.addEventListener("click", loadJobs);
+  openColabBtn.addEventListener("click", function () {
+    window.open(DEFAULT_COLLAB_URL, "_blank", "noopener,noreferrer");
+  });
   previewBtn.addEventListener("click", previewUrls);
   queueBtn.addEventListener("click", startJob);
   closePreviewBtn.addEventListener("click", function () {
