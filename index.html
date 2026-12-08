@@ -282,10 +282,9 @@
   <span style="font-weight:700;">ArchiveDrive</span>
   <input id="drivePath" type="text" value="igiteam/archiveorg-downloads" placeholder="Google Drive subpath" title="Target folder in Google Drive" />
   <input id="apiKey" type="password" placeholder="API key" title="Colab API Secret Key" />
-  <button id="healthBtn" title="Check ArchiveDrive Colab API health">Health</button>
   <button id="refreshJobsBtn" title="Refresh active and completed jobs">Refresh Jobs</button>
+  <button id="healthBtn" title="Check ArchiveDrive Colab API health">Health</button>
   <button id="openColabBtn" title="Open Google Colab notebook in a new tab to start the API manually">
-    <img class="colab-icon" src="https://raw.githubusercontent.com/igiteam/shterminal/refs/heads/main/sh_terminal_white.png" alt="Colab" />
     <span>Colab</span>
   </button>
 </div>
@@ -349,7 +348,7 @@
   const DEFAULT_API_KEY = "igiteam";
   const DEFAULT_DRIVE_PATH = "igiteam/archiveorg-downloads";
   const STORAGE_KEY = "archivedrive_state_v1";
-  const DEFAULT_COLLAB_URL = "https://colab.research.google.com/drive/1a7nkfK2WfirarQQ8_UxSi1FXtGHdb1v-";
+  const DEFAULT_COLLAB_URL = "https://colab.research.google.com/drive/1SY6kUWXBzx7y4LK6GTu5bPYItmXXWNv4";
 
   const drivePathEl = document.getElementById("drivePath");
   const apiKeyEl = document.getElementById("apiKey");
