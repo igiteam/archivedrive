@@ -285,6 +285,7 @@
   <button id="refreshJobsBtn" title="Refresh active and completed jobs">Refresh Jobs</button>
   <button id="healthBtn" title="Check ArchiveDrive Colab API health">Health</button>
   <button id="openColabBtn" title="Open Google Colab notebook in a new tab to start the API manually">
+    <img class="colab-icon" src="https://raw.githubusercontent.com/igiteam/shterminal/refs/heads/main/sh_terminal_white.png" alt="Colab" />
     <span>Colab</span>
   </button>
 </div>
@@ -295,7 +296,7 @@
       <span>1. Archive.org URLs / Identifiers / Search Queries</span>
       <span id="healthBadge" class="dim">API: idle</span>
     </div>
-    <textarea id="urlsInput" placeholder="Paste one or more Archive.org links per line, e.g.&#10;https://archive.org/details/callofduty2usa&#10;https://archive.org/download/hour-of-victory"></textarea>
+    <textarea id="urlsInput" placeholder="Paste one or more Archive.org links per line (press Enter for each new link), e.g.&#10;https://archive.org/details/callofduty2usa&#10;https://archive.org/download/hour-of-victory"></textarea>
 
     <div class="options-row">
       <label>Extensions:
@@ -378,6 +379,13 @@
     statusEl.textContent = msg || "";
   }
 
+  function parseUrlLines(rawText) {
+    return String(rawText || urlsInputEl.value || "")
+      .split(/\r?\n/)
+      .map(function (s) { return s.trim(); })
+      .filter(Boolean);
+  }
+
   function saveState() {
     try {
       const state = {
@@ -398,7 +406,7 @@
     try {
       const u = new URL(location.href);
       const currentKey = apiKeyEl.value.trim();
-      const currentUrl = urlsInputEl.value.trim();
+      const urlList = parseUrlLines(urlsInputEl.value);
       const currentPath = drivePathEl.value.trim();
 
       if (currentKey && currentKey !== DEFAULT_API_KEY) {
@@ -407,11 +415,10 @@
         u.searchParams.delete("api_key");
       }
 
-      if (currentUrl && !currentUrl.includes("\n")) {
-        u.searchParams.set("url", currentUrl);
-      } else {
-        u.searchParams.delete("url");
-      }
+      u.searchParams.delete("url");
+      urlList.forEach(function (line) {
+        u.searchParams.append("url", line);
+      });
 
       if (currentPath && currentPath !== DEFAULT_DRIVE_PATH) {
         u.searchParams.set("path", currentPath);
@@ -438,7 +445,14 @@
     apiKeyEl.value = urlKey || saved.apiKey || localStorage.getItem("archivedrive_key") || DEFAULT_API_KEY;
 
     drivePathEl.value = params.get("path") || saved.drivePath || DEFAULT_DRIVE_PATH;
-    urlsInputEl.value = params.get("url") || saved.urls || "";
+
+    const paramUrls = params.getAll("url").filter(Boolean);
+    if (paramUrls.length) {
+      urlsInputEl.value = paramUrls.join("\n");
+    } else {
+      urlsInputEl.value = saved.urls || "";
+    }
+
     extInputEl.value = params.get("ext") || saved.ext || "";
     containsInputEl.value = params.get("contains") || saved.contains || "";
 
@@ -452,13 +466,6 @@
     const k = apiKeyEl.value.trim() || DEFAULT_API_KEY;
     saveState();
     return k;
-  }
-
-  function parseUrlLines() {
-    return urlsInputEl.value
-      .split(/\r?\n/)
-      .map(function (s) { return s.trim(); })
-      .filter(Boolean);
   }
 
   function formatBytes(bytes) {
@@ -540,7 +547,7 @@
 
       previewTitleEl.textContent = "Preview: " + grandFiles + " real files (" + formatBytes(grandBytes) + ")";
       previewBoxEl.textContent = lines.join("\n").trim() || "No matching real files found.";
-      setStatus("Preview ready.");
+      setStatus("Preview ready for " + urls.length + " URL(s).");
     } catch (err) {
       previewBoxEl.textContent = "Error: " + (err.message || err);
       setStatus("Preview failed.");
@@ -557,7 +564,7 @@
     }
 
     queueBtn.disabled = true;
-    setStatus("Submitting job to Colab backend…");
+    setStatus("Submitting " + urls.length + " URL(s) to Colab backend…");
 
     try {
       const payload = {
@@ -662,6 +669,17 @@
     pollInfoEl.textContent = "Auto-polling: every 3s";
     pollTimer = setInterval(loadJobs, 3000);
   }
+
+  urlsInputEl.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") {
+      setTimeout(function () {
+        const count = parseUrlLines().length;
+        setStatus(count ? count + " URL(s) queued in box." : "");
+        saveState();
+        syncUrlParams();
+      }, 0);
+    }
+  });
 
   [drivePathEl, apiKeyEl, urlsInputEl, extInputEl, containsInputEl].forEach(function (el) {
     el.addEventListener("input", function () {
