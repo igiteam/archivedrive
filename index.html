@@ -39,7 +39,7 @@
 
 <style>
   :root { color-scheme: light dark; }
-  * { box-sizing: border-box; }
+  *, *::before, *::after { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; }
   body {
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -230,6 +230,7 @@
     font-size: 12px;
     color: #555;
     margin-top: 4px;
+    word-break: break-word;
   }
   .job-links {
     margin-top: 6px;
@@ -566,7 +567,8 @@
         filename_contains: containsInputEl.value.trim(),
         unzip_archives: unzipCheckEl.checked,
         set_public_share: publicCheckEl.checked,
-        delay_seconds: 0.5
+        delay_seconds: 0.5,
+        split_jobs: true
       };
 
       const job = await apiFetch("/api/jobs", {
@@ -575,7 +577,8 @@
         body: JSON.stringify(payload)
       });
 
-      setStatus("Queued job #" + job.job_id + " (" + urls.length + " URL(s)).");
+      const createdCount = job.created_count || (Array.isArray(job.jobs) ? job.jobs.length : 1);
+      setStatus("Queued " + createdCount + " separate job(s), starting with #" + job.job_id + ".");
       await loadJobs();
       ensurePolling();
     } catch (err) {
@@ -597,6 +600,10 @@
         hasActive = true;
       }
 
+      const targetUrl = job.current_url || (Array.isArray(job.urls) ? job.urls[0] : "") || "";
+      const urlLine = targetUrl
+        ? '<div class="job-meta">URL: <span class="dim">' + escapeHtml(targetUrl) + '</span></div>'
+        : "";
       const batchInfo = job.total_batches
         ? "Batch " + job.current_batch + "/" + job.total_batches
         : "";
@@ -626,6 +633,7 @@
             '<span>Job #' + escapeHtml(job.job_id) + ' — <span class="dim">' + escapeHtml(job.drive_subpath) + '</span></span>' +
             '<span class="badge ' + escapeHtml(job.status) + '">' + escapeHtml(job.status) + '</span>' +
           '</div>' +
+          urlLine +
           '<div class="job-meta">' +
             escapeHtml(batchInfo) + fileInfo + '<br>' +
             'Status: <strong>' + escapeHtml(job.step || "") + '</strong> • Saved: ' + (job.saved_files || 0) + ' file(s)' +
