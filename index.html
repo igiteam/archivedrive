@@ -278,6 +278,9 @@
   <input id="apiKey" type="password" placeholder="API key" title="Colab API Secret Key" />
   <button id="refreshJobsBtn" title="Refresh active and completed jobs">Refresh Jobs</button>
   <button id="healthBtn" title="Check ArchiveDrive Colab API health">Health</button>
+  <button id="openSearchBtn" title="Open ArchiveURL search and filter tool in a new tab">
+    <span>Search</span>
+  </button>
   <button id="openColabBtn" title="Open Google Colab notebook in a new tab to start the API manually">
     <span>Colab</span>
   </button>
@@ -345,6 +348,7 @@
   const DEFAULT_API_KEY = "igiteam";
   const DEFAULT_DRIVE_PATH = "igiteam/archiveorg-downloads";
   const STORAGE_KEY = "archivedrive_state_v1";
+  const DEFAULT_SEARCH_URL = "https://igiteam.github.io/archiveurl/";
   const DEFAULT_COLLAB_URL = "https://colab.research.google.com/drive/1SY6kUWXBzx7y4LK6GTu5bPYItmXXWNv4";
   const DEFAULT_DRIVE_URL = "https://drive.google.com/drive/u/0/folders/1DXtNBM069PpMTpiZFUScVMN358jeftdy";
 
@@ -352,6 +356,7 @@
   const apiKeyEl = document.getElementById("apiKey");
   const healthBtn = document.getElementById("healthBtn");
   const refreshJobsBtn = document.getElementById("refreshJobsBtn");
+  const openSearchBtn = document.getElementById("openSearchBtn");
   const openColabBtn = document.getElementById("openColabBtn");
   const openDriveBtn = document.getElementById("openDriveBtn");
   const healthBadgeEl = document.getElementById("healthBadge");
@@ -699,6 +704,9 @@
 
   healthBtn.addEventListener("click", checkHealth);
   refreshJobsBtn.addEventListener("click", loadJobs);
+  openSearchBtn.addEventListener("click", function () {
+    window.open(DEFAULT_SEARCH_URL, "_blank", "noopener,noreferrer");
+  });
   openColabBtn.addEventListener("click", function () {
     window.open(DEFAULT_COLLAB_URL, "_blank", "noopener,noreferrer");
   });
