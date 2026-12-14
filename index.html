@@ -281,6 +281,9 @@
   <button id="openColabBtn" title="Open Google Colab notebook in a new tab to start the API manually">
     <span>Colab</span>
   </button>
+  <button id="openDriveBtn" title="Open Google Drive folder in a new tab">
+    <span>Drive</span>
+  </button>
 </div>
 
 <div class="wrap">
@@ -343,12 +346,14 @@
   const DEFAULT_DRIVE_PATH = "igiteam/archiveorg-downloads";
   const STORAGE_KEY = "archivedrive_state_v1";
   const DEFAULT_COLLAB_URL = "https://colab.research.google.com/drive/1SY6kUWXBzx7y4LK6GTu5bPYItmXXWNv4";
+  const DEFAULT_DRIVE_URL = "https://drive.google.com/drive/u/0/folders/1DXtNBM069PpMTpiZFUScVMN358jeftdy";
 
   const drivePathEl = document.getElementById("drivePath");
   const apiKeyEl = document.getElementById("apiKey");
   const healthBtn = document.getElementById("healthBtn");
   const refreshJobsBtn = document.getElementById("refreshJobsBtn");
   const openColabBtn = document.getElementById("openColabBtn");
+  const openDriveBtn = document.getElementById("openDriveBtn");
   const healthBadgeEl = document.getElementById("healthBadge");
   const urlsInputEl = document.getElementById("urlsInput");
   const extInputEl = document.getElementById("extInput");
@@ -697,6 +702,10 @@
   openColabBtn.addEventListener("click", function () {
     window.open(DEFAULT_COLLAB_URL, "_blank", "noopener,noreferrer");
   });
+  openDriveBtn.addEventListener("click", function () {
+    window.open(DEFAULT_DRIVE_URL, "_blank", "noopener,noreferrer");
+  });
+
   previewBtn.addEventListener("click", previewUrls);
   queueBtn.addEventListener("click", startJob);
   closePreviewBtn.addEventListener("click", function () {
